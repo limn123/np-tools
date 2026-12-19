@@ -44,13 +44,19 @@ else
     ok "Xray v$OLD，已经是安全版本"
   else
     warn "Xray v${OLD:-未知} 低于 v$MIN_XRAY，开始升级（期间代理会断几秒）"
+    WAS_ACTIVE=0; systemctl is-active --quiet xray && WAS_ACTIVE=1
     BAK="$XRAY.bak-${OLD:-old}"
     cp -p "$XRAY" "$BAK"
     [ -f "$CONF" ] && cp -p "$CONF" "$CONF.bak-$(date +%Y%m%d%H%M%S)"
     rollback() {
       bad "$1，回滚到 v${OLD:-旧版}"
-      cp -p "$BAK" "$XRAY" && systemctl restart xray >/dev/null 2>&1
-      systemctl is-active --quiet xray && ok "已回滚，Xray 正常运行" || bad "回滚后 Xray 仍没起来，请检查：systemctl status xray"
+      cp -p "$BAK" "$XRAY"
+      if [ "$WAS_ACTIVE" = 1 ]; then
+        systemctl restart xray >/dev/null 2>&1
+        systemctl is-active --quiet xray && ok "已回滚，Xray 正常运行" || bad "回滚后 Xray 仍没起来，请检查：systemctl status xray"
+      else
+        ok "已回滚（升级前它本来就没在运行，保持不启动）"
+      fi
     }
     INST=$(curl -fsSL "$XRAY_INSTALL_URL" 2>/dev/null)
     if [ -z "$INST" ]; then
@@ -63,6 +69,8 @@ else
         rollback "升级后版本是 v${NEW:-未知}，仍低于 v$MIN_XRAY（日志：/tmp/np-xray-upgrade.log）"
       elif [ -f "$CONF" ] && ! "$XRAY" run -test -config "$CONF" >/tmp/np-xray-test.log 2>&1; then
         rollback "新版 v$NEW 不认现在的配置（日志：/tmp/np-xray-test.log）"
+      elif [ "$WAS_ACTIVE" != 1 ]; then
+        ok "Xray 已升级：v${OLD:-?} → v$NEW（升级前它本来就没在运行，所以不启动；旧程序备份在 $BAK）"
       else
         systemctl restart xray >/dev/null 2>&1; sleep 2
         if systemctl is-active --quiet xray; then
