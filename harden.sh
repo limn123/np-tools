@@ -30,7 +30,8 @@ SUBP=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('port
 
 drop() { # $1=iptables|ip6tables  $2=tcp|udp  $3=端口
   command -v "$1" >/dev/null 2>&1 || return 0
-  "$1" -t raw -C PREROUTING -p "$2" --dport "$3" ! -i lo -j DROP 2>/dev/null && return 0
+  # 有的 iptables 版本在规则已存在时会把它打印出来，这里连同正常输出一起屏蔽
+  "$1" -t raw -C PREROUTING -p "$2" --dport "$3" ! -i lo -j DROP >/dev/null 2>&1 && return 0
   if [ "$1" = ip6tables ]; then
     "$1" -t raw -I PREROUTING -p "$2" --dport "$3" ! -i lo -j DROP 2>/dev/null
   else
