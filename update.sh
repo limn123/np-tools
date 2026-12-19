@@ -15,6 +15,7 @@ SYSCTL_FILE=${NP_SYSCTL_FILE:-/etc/sysctl.d/99-np-no-mptcp.conf}
 XRAY_INSTALL_URL=https://github.com/XTLS/Xray-install/raw/main/install-release.sh
 
 if [ "$(id -u)" != "0" ]; then echo "请用 root 运行（先执行 sudo -i）"; exit 1; fi
+trap '' HUP   # SSH 断开（比如网页 SSH 也走这台代理、Xray 重启时）也继续跑完，不会把 Xray 停在半路
 ok()   { echo "  [好] $*"; }
 warn() { echo "  [注意] $*"; }
 bad()  { echo "  [失败] $*"; }
